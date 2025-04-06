@@ -57,12 +57,101 @@ const userQueries = queryGroup([
 ])
 
 ```
-
 ## Defining the client
-This library is primarily targeted at the documentation and packaging of queries as services. No implementation will likely ever be offered. However, a simple ClientInferface is provided. You can see a working example using sqlite, here: https://github.com/thequinndev/query-manager/blob/main/examples/clients/sqlite.ts and an example for demonstration purposes for postgres here: https://github.com/thequinndev/query-manager/blob/main/examples/clients/postgres.ts
+This library is primarily targeted at the documentation and packaging of queries as services. Due to the wild differences and complexities between clients, no hard implementation will likely ever be offered. However, a simple ClientInferface is provided to help you implement a client yourself. 
+
+- You can see a working example using sqlite, here: https://github.com/thequinndev/query-manager/blob/main/examples/clients/sqlite.ts 
+- and an example for demonstration purposes for postgres here: https://github.com/thequinndev/query-manager/blob/main/examples/clients/postgres.ts
 
 The intent is that you will choose your own preferred DB client and implement it in accordance with the ClientInterface.
 
+### The ClientInterface
+```typescript
+export interface ClientInterface<T> {
+  client: T;
+  setClient: (client: T) => void;
+  statementRun: (options: StatementRunOptions) => Promise<any>;
+}
+```
+
+### Implementing the interface
+Using the sqlite client as an example
+
+```typescript
+import {
+  ClientInterface,
+  StatementRunOptions,
+} from "@thequinndev/query-manager";
+import Database from "better-sqlite3";
+
+const db = new Database("query-manager.db");
+
+// Provide the type of your chosen DB client as a generic parameter - in this case ClientInterface<Database.Database>
+export const sqliteClient = (): ClientInterface<Database.Database> => {
+  let client = db;
+
+  // Implement the setClient method
+  const setClient = (_client: Database.Database) => {
+    client = _client;
+  };
+
+  // Implement the statementRun method
+  // This method is run for all query items
+  // Metadata is provided to you to help you handle more unique cases
+  // Or where your chosen client is very bespoke.
+  const statementRun = async (options: StatementRunOptions) => {
+    const { queryItem, parameters } = options;
+
+    const prepared = client.prepare(queryItem.query);
+
+    // If your query had parameters, then the parameters object will offer 2 methods
+    // keyValueResolver or arrayResolver
+    // Use whichever one suits your client better
+    // arrayResolver works bests for clients that run
+    // like stmt.execute('select from abc where x = ? and y = ?', [x, y])
+
+    // keyValueResolver works bests for clients that run
+    // like stmt.execute('select from abc where x = :x and y = :y', {x: xVal, y: yVal})
+
+    // You can use either of these functions to resolve the incoming parameters
+    const resolvedParams = queryItem.parameters?.arrayResolver(parameters);
+
+    // The query item meta is populated for your
+    // depending on some values you defined in the query
+    // isSelect is true if intent: 'Select' is set
+    if (queryItem.meta.isSelect) {
+      // returnsOne is true if your returns zod schema was an object
+      if (queryItem.meta.returnsOne) {
+        const result = resolvedParams
+          ? prepared.get(resolvedParams)
+          : prepared.get();
+        return result;
+      }
+      // returnsMany is true if your returns schema was an array
+      if (queryItem.meta.returnsMany) {
+        const result = resolvedParams
+          ? prepared.all(resolvedParams)
+          : prepared.all();
+        return result;
+      }
+    }
+
+    const result = resolvedParams
+      ? prepared.run(resolvedParams)
+      : prepared.run();
+    // Return your completed result
+    return result;
+  };
+
+  // Return each of these to satisfy the interface
+  return {
+    client: db,
+    statementRun,
+    setClient,
+  };
+};
+
+```
 
 ### Note on duplicate parameters
 Hyphothetically if you need to use the same parameter twice in a query. For example here (bad example for demonstration only) where $1 and $2 will be the same user_id.
