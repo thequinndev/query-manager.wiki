@@ -145,6 +145,8 @@ export const sqliteClient = (): ClientInterface<Database.Database> => {
 
   // Return each of these to satisfy the interface
   return {
+    // The client interface only deals with running queries
+    // The raw client is returned so you can handle all other DB operations natively, such as transactions.
     client: db,
     statementRun,
     setClient,
