@@ -19,14 +19,22 @@ const userTableSchema = z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)
 })
 ```
-Next, create a query item. These are the minimum keys for defining a query, but ``parameters`` is optional if not needed.
+### Minimum parameters
+Next, create a query item. These are the minimum keys for defining a query, but ``parameters`` is optional if not needed. The queries can be any query you can think of. Select, insert, update, upsert, delete, function calls. The only limitation is your imagination (or your db client). Speaking of the client, that will be covered in the next section.
 
 - ``query``: - [required] - string - For example: 'select \* from create_user($1, $2)' - The query you want to run
 - ``alias``: - [required] - string - For example: 'createUser' - The alias for this query
 - ``description``: - [required] - string - The description for this query - Used for documentation
 - ``parameters``: - [optional] - Record<string, ZodAny>[] - The parameters in order of use. The array format helps maintain this order.
-  - If a parameter is used twice, then declare it twice and it will be merged down into a single item. Treat the parameters array like a tuple (see Note on duplicate parameters below).
+  - If a parameter is used twice, then declare it twice and it will be merged down into a single item. Treat the parameters array like a tuple (see ``Note on duplicate parameters`` below).
 - ``returns``: - [required] - ZodAny - The expected output data type schema.
+
+### Optional parameters
+* There are 2, additional, optional parameters you can set
+    * ``intent``: [optional] - "Select" | "Insert" | "Update" | "Upsert" | "Delete" - The intent of your query
+    * ``queryType``: [optional] - "BuiltQuery" | "Function" | "Procedure" - The type of query you wanted to run
+* These optional parameters are only required if your database client of choice is a little picky. This will be covered in more detail in the ``Defining the client`` section below.
+
 ```typescript
 import { query, queryGroup, queryParameter } from '@thequinndev/query-manager'
 
@@ -50,8 +58,13 @@ const userQueries = queryGroup([
 
 ```
 
-### Note on duplicate parameters
+## Defining the client
+This library is primarily targeted at the documentation and packaging of queries as services. No implementation will likely ever be offered. However, a simple ClientInferface is provided. You can see a working example using sqlite, here: https://github.com/thequinndev/query-manager/blob/main/examples/clients/sqlite.ts and an example for demonstration purposes for postgres here: https://github.com/thequinndev/query-manager/blob/main/examples/clients/postgres.ts
 
+The intent is that you will choose your own preferred DB client and implement it in accordance with the ClientInterface.
+
+
+### Note on duplicate parameters
 Hyphothetically if you need to use the same parameter twice in a query. For example here (bad example for demonstration only) where $1 and $2 will be the same user_id.
 
 ```sql
