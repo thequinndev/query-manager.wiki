@@ -180,6 +180,30 @@ const result = await userQueryManager.run('createUser', {name: 'test', descripti
 
 For a more complete end to end example, please refer to: https://github.com/thequinndev/query-manager/blob/main/examples/clients/postgres.ts
 
+#### (Optional) - doOperationAsClient - helper function
+You can also bypass the default ``run`` function and create your own bespoke query runner, in instances that are more 'interesting'. While still maintaining type safety.
+```typescript
+    const result = await userQueryManager.doOperationAsClient(
+      "createUser",
+      // client - your DB client
+      // queryItem - The full queryItem definition
+      // parameters - a helper function that will make your parameters type safe
+      // result - a helper function that will return your result as the correct type
+      ({ client, queryItem, parameters, result }) => {
+        return result(
+          client.prepare(queryItem.query).get(
+            queryItem.parameters?.arrayResolver(
+              parameters({
+                name: 'test',
+                description: 'test'
+              }),
+            ),
+          ),
+        )
+      },
+    )
+```
+
 ### Note on duplicate parameters
 Hyphothetically if you need to use the same parameter twice in a query. For example here (bad example for demonstration only) where $1 and $2 will be the same user_id.
 
