@@ -30,9 +30,10 @@ Next, create a query item. These are the minimum keys for defining a query, but 
 - ``returns``: - [required] - ZodAny - The expected output data type schema.
 
 ### Optional parameters
-* There are 2, additional, optional parameters you can set
+* There are 3, additional, optional parameters you can set
     * ``intent``: [optional] - "Select" | "Insert" | "Update" | "Upsert" | "Delete" - The intent of your query
     * ``queryType``: [optional] - "BuiltQuery" | "Function" | "Procedure" - The type of query you wanted to run
+    * ``onResultRetrieval``: [optional] - handler function that is run after the db result is retrieved, but before it has been parsed
 * These optional parameters are only required if your database client of choice is a little picky. This will be covered in more detail in the ``Defining the client`` section below.
 
 ```typescript
@@ -154,6 +155,30 @@ export const sqliteClient = (): ClientInterface<Database.Database> => {
 };
 
 ```
+## Using the client
+The final step is to actually use your client. Here we will combine the query group from earlier, with the sqlite client above.
+
+### The QueryManager
+
+```typescript
+import { QueryManager } from "@thequinndev/query-manager"
+
+const userQueryManager = QueryManager({
+   // This was created in the example above
+   client: sqliteClient(),
+   // This was created using the queryGroup function above
+   queries: userQueries
+})
+
+```
+#### Invoking the queries
+```typescript
+// Invoking the request is as simple as specifying the alias and providing the parameters
+// Both the inputs and outputs will be type-safe and match your earlier definitions.
+const result = await userQueryManager.run('createUser', {name: 'test', description: 'test'})
+```
+
+For a more complete end to end example, please refer to: https://github.com/thequinndev/query-manager/blob/main/examples/clients/postgres.ts
 
 ### Note on duplicate parameters
 Hyphothetically if you need to use the same parameter twice in a query. For example here (bad example for demonstration only) where $1 and $2 will be the same user_id.
